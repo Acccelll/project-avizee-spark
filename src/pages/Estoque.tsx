@@ -34,7 +34,7 @@ import type { TableRow } from "@/types/domain";
 import { AlertTriangle, ArrowDownCircle, RotateCcw,
   TrendingDown, Package, CheckCircle, XCircle, ShieldAlert,
   DollarSign, SlidersHorizontal, ChevronsUpDown, Info, CircleAlert,
-  ArrowRight, History, Eye, EyeOff,
+  ArrowRight, History, Eye,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
@@ -137,7 +137,6 @@ const Estoque = () => {
   const [confirmMovOpen, setConfirmMovOpen] = useState(false);
   const [pendingMovForm, setPendingMovForm] = useState<typeof form | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState(false);
-  const [showTodosProdutos, setShowTodosProdutos] = useState(false);
   const [produtoSelectorOpen, setProdutoSelectorOpen] = useState(false);
   // Bottom-sheet de ajuste rápido (mobile-first; pré-preenchível pelo banner crítico ou pelos cards)
   const [ajusteSheetOpen, setAjusteSheetOpen] = useState(false);
@@ -257,9 +256,6 @@ const Estoque = () => {
     } as unknown as ProdutoPosicao));
     return adaptados
       .filter((p) => p.ativo !== false)
-      // Com busca ativa, considera todos os produtos: quem procura um SKU/nome
-      // específico espera achá-lo mesmo com saldo 0 e sem mínimo.
-      .filter((p) => showTodosProdutos || !!q || Number(p.estoque_atual ?? 0) !== 0 || Number(p.estoque_minimo ?? 0) > 0)
       .filter((p) => {
         if (!q) return true;
         return p.nome?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.codigo_interno?.toLowerCase().includes(q);
@@ -268,7 +264,7 @@ const Estoque = () => {
         if (!situacaoFilters.length) return true;
         return situacaoFilters.includes(getSituacao(p));
       });
-  }, [estoquePosicao, searchPosicao, situacaoFilters, showTodosProdutos]);
+  }, [estoquePosicao, searchPosicao, situacaoFilters]);
 
   // Movimentações filtradas
   const filteredData = useMemo(() => {
@@ -654,24 +650,6 @@ const Estoque = () => {
           <TabsContent value="saldos">
             <div className="mb-2">
               <p className="text-xs text-muted-foreground">Estado atual do estoque — posição de cada item, criticidade e valor.</p>
-              <div className="mt-2 flex flex-col gap-2 rounded-md border border-info/30 bg-info/5 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <span className="flex items-start gap-2">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" />
-                  {showTodosProdutos
-                    ? "Exibindo todos os produtos ativos, inclusive sem saldo e sem mínimo."
-                    : "Por padrão a lista mostra só itens com saldo ≠ 0 ou com mínimo definido. A busca considera todos."}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-11 w-full shrink-0 gap-2 text-sm sm:h-8 sm:w-auto sm:text-xs"
-                  aria-pressed={showTodosProdutos}
-                  onClick={() => setShowTodosProdutos((prev) => !prev)}
-                >
-                  {showTodosProdutos ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  {showTodosProdutos ? "Ocultar sem saldo e sem mínimo" : "Mostrar todos os produtos"}
-                </Button>
-              </div>
             </div>
             <div data-help-id="estoque.filtros">
             <AdvancedFilterBar
@@ -680,7 +658,7 @@ const Estoque = () => {
               searchPlaceholder="Buscar produto por nome, SKU ou código..."
               activeFilters={saldosActiveFilters}
               onRemoveFilter={handleRemoveSaldoFilter}
-              onClearAll={() => { setSituacaoFilters([]); setSearchPosicao(""); setShowTodosProdutos(false); }}
+              onClearAll={() => { setSituacaoFilters([]); setSearchPosicao(""); }}
               count={posicaoAtual.length}
             >
               <MultiSelect
@@ -757,7 +735,7 @@ const Estoque = () => {
                 );
               }}
               emptyTitle="Nenhum item encontrado"
-              emptyDescription="Ajuste os filtros ou verifique se há produtos com estoque ou mínimo cadastrado."
+              emptyDescription="Ajuste a busca ou os filtros de situação."
             />
             </div>
           </TabsContent>
