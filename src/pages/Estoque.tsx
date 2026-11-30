@@ -34,7 +34,7 @@ import type { TableRow } from "@/types/domain";
 import { AlertTriangle, ArrowDownCircle, RotateCcw,
   TrendingDown, Package, CheckCircle, XCircle, ShieldAlert,
   DollarSign, SlidersHorizontal, ChevronsUpDown, Info, CircleAlert,
-  ArrowRight, History, Eye,
+  ArrowRight, History, Eye, EyeOff,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
@@ -257,7 +257,9 @@ const Estoque = () => {
     } as unknown as ProdutoPosicao));
     return adaptados
       .filter((p) => p.ativo !== false)
-      .filter((p) => showTodosProdutos || Number(p.estoque_atual ?? 0) !== 0 || Number(p.estoque_minimo ?? 0) > 0)
+      // Com busca ativa, considera todos os produtos: quem procura um SKU/nome
+      // específico espera achá-lo mesmo com saldo 0 e sem mínimo.
+      .filter((p) => showTodosProdutos || !!q || Number(p.estoque_atual ?? 0) !== 0 || Number(p.estoque_minimo ?? 0) > 0)
       .filter((p) => {
         if (!q) return true;
         return p.nome?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.codigo_interno?.toLowerCase().includes(q);
@@ -492,8 +494,11 @@ const Estoque = () => {
       const variacoes = formatVariacoesSuffix((p as { variacoes?: unknown }).variacoes);
       return (
         <div className="whitespace-normal">
-          <div className="font-medium truncate">{p.nome}</div>
-          {variacoes && <div className="text-xs text-muted-foreground truncate">{variacoes.replace(/^\s+/, "")}</div>}
+          {/* Mobile (<md): nome quebra em várias linhas — no card ele divide a
+              largura com o badge de situação e o menu, e o truncate cortava
+              nomes longos. Desktop mantém linha única com tooltip. */}
+          <div className="font-medium break-words md:truncate" title={p.nome}>{p.nome}</div>
+          {variacoes && <div className="text-xs text-muted-foreground break-words md:truncate">{variacoes.replace(/^\s+/, "")}</div>}
           {p.sku && <div className="text-xs text-muted-foreground font-mono truncate">{p.sku}</div>}
         </div>
       );
@@ -649,11 +654,22 @@ const Estoque = () => {
           <TabsContent value="saldos">
             <div className="mb-2">
               <p className="text-xs text-muted-foreground">Estado atual do estoque — posição de cada item, criticidade e valor.</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-info/30/40 bg-info/5 px-3 py-2 text-xs text-muted-foreground">
-                <Info className="h-3.5 w-3.5 text-info" />
-                A lista exibe por padrão apenas itens com saldo ≠ 0 ou com estoque mínimo definido.
-                <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setShowTodosProdutos((prev) => !prev)}>
-                  {showTodosProdutos ? "Ocultar sem movimentação" : "Mostrar todos os produtos"}
+              <div className="mt-2 flex flex-col gap-2 rounded-md border border-info/30 bg-info/5 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                <span className="flex items-start gap-2">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" />
+                  {showTodosProdutos
+                    ? "Exibindo todos os produtos ativos, inclusive sem saldo e sem mínimo."
+                    : "Por padrão a lista mostra só itens com saldo ≠ 0 ou com mínimo definido. A busca considera todos."}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-11 w-full shrink-0 gap-2 text-sm sm:h-8 sm:w-auto sm:text-xs"
+                  aria-pressed={showTodosProdutos}
+                  onClick={() => setShowTodosProdutos((prev) => !prev)}
+                >
+                  {showTodosProdutos ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showTodosProdutos ? "Ocultar sem saldo e sem mínimo" : "Mostrar todos os produtos"}
                 </Button>
               </div>
             </div>
