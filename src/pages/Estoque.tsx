@@ -492,8 +492,11 @@ const Estoque = () => {
       const variacoes = formatVariacoesSuffix((p as { variacoes?: unknown }).variacoes);
       return (
         <div className="whitespace-normal">
-          <div className="font-medium truncate">{p.nome}</div>
-          {variacoes && <div className="text-xs text-muted-foreground truncate">{variacoes.replace(/^\s+/, "")}</div>}
+          {/* Mobile (<md): nome quebra em várias linhas — no card ele divide a
+              largura com o badge de situação e o menu, e o truncate cortava
+              nomes longos. Desktop mantém linha única com tooltip. */}
+          <div className="font-medium break-words md:truncate" title={p.nome}>{p.nome}</div>
+          {variacoes && <div className="text-xs text-muted-foreground break-words md:truncate">{variacoes.replace(/^\s+/, "")}</div>}
           {p.sku && <div className="text-xs text-muted-foreground font-mono truncate">{p.sku}</div>}
         </div>
       );
