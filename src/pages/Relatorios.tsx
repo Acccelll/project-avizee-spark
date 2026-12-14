@@ -37,7 +37,7 @@ import { reportConfigs, reportCategoryMeta, reportRuntimeSemantics, resolveRepor
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatCurrency, formatNumber, formatDate } from '@/lib/format';
 import { buildKpiCards, deriveMobileTableProps } from '@/services/relatorios/lib/derivations';
-import { type TipoRelatorio } from '@/services/relatorios.service';
+import { carregarRelatorio, type TipoRelatorio } from '@/services/relatorios.service';
 import { formatReportCell } from '@/services/relatorios/lib/formatCell';
 import type { DreRow } from '@/types/relatorios';
 import { badgeVariantFromKind } from '@/lib/relatoriosBadges';
@@ -263,6 +263,11 @@ export default function Relatorios() {
     empresaConfig,
     dataInicio,
     dataFim,
+    obterLinhasPdfFinanceiro: tipo === 'financeiro' ? async () => {
+      const atual = await carregarRelatorio('financeiro', filtros);
+      const filtradas = filtrarPorStatus(atual.rows, filtrosState.statusFiltro, { statusField: semantics?.statusField });
+      return sortarRows(filtradas, filtrosState.agrupamento, { statusField: semantics?.statusField, valueSortField: semantics?.valueSortField, dateSortField: semantics?.dateSortField });
+    } : undefined,
   });
 
   const handleChartDrillDown = (point: { name: string; value: number }) => {

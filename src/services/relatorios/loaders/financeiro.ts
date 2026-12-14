@@ -20,92 +20,45 @@ import {
   type RawFluxoItem,
 } from "@/services/relatorios/lib/shared";
 import { fetchAllPages } from "@/services/relatorios/lib/fetchAllPages";
+import { hojeFinanceiro, mapearFinanceiroDetalhe, resumirFinanceiroDetalhe } from "@/services/relatorios/lib/financeiroDetalhes";
 
 export async function loadFinanceiro(filtros: FiltroRelatorio): Promise<RelatorioResultado> {
-  // Doutrina canônica (Onda 6): status persistidos = aberto | parcial | pago |
-  // cancelado | estornado. `vencido` é DERIVADO de `status='aberto' AND
-  // data_vencimento < hoje` — não existe mais como valor de coluna no DB.
-  // Onda 9 (C-01): paginação universal via fetchAllPages para evitar
-  // truncamento silencioso no limite default de 1000 do Supabase.
+  // Títulos válidos de ambas as direções, inclusive quitados e parcialmente baixados.
+  // O período continua sendo o vencimento (contrato semântico do relatório).
+  // Relação fiscal LEFT: não exclui lançamentos manuais nem inventa número de NF.
   const data = await fetchAllPages<Record<string, unknown>>(() => {
     let q = supabase
       .from("financeiro_lancamentos")
-      .select("id, cliente_id, fornecedor_id, tipo, descricao, valor, saldo_restante, valor_pago, status, data_vencimento, data_pagamento, banco, forma_pagamento, clientes(nome_razao_social), fornecedores(nome_razao_social)")
+      .select("id, cliente_id, fornecedor_id, nota_fiscal_id, titulo, parcela_numero, parcela_total, tipo, descricao, valor, saldo_restante, valor_pago, status, data_emissao, data_vencimento, data_pagamento, banco, forma_pagamento, clientes(nome_razao_social), fornecedores(nome_razao_social), notas_fiscais!financeiro_lancamentos_nota_fiscal_id_fkey(numero, serie, data_emissao, valor_total)")
       .eq("ativo", true)
       .not("status", "in", "(cancelado,estornado)")
-      .order("data_vencimento", { ascending: true });
+      .in("tipo", ["receber","pagar"])
+      .order("data_vencimento", { ascending: true })
+      .order("id", { ascending: true });
     q = withDateRange(q, "data_vencimento", filtros);
-    if (filtros.tiposFinanceiros?.length) q = q.in('tipo', filtros.tiposFinanceiros);
+    if (filtros.tiposFinanceiros?.length) q = q.in("tipo", filtros.tiposFinanceiros);
     return q;
-  });
-
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  const rows = data.map((item: Record<string, unknown>) => {
-    const valor = Number(item.valor || 0);
-    const status = (item.status as string | null) ?? '-';
-    const valorEmAberto = status === 'pago'
-      ? 0
-      : item.saldo_restante != null
-        ? Number(item.saldo_restante)
-        : valor;
-    const venc = item.data_vencimento ? new Date(item.data_vencimento as string) : null;
-    // C-02: 'vencido' não é mais status persistido (backfill Onda 6).
-    const isOpen = status === 'aberto' || status === 'parcial';
-    const atraso = (venc && isOpen && venc < hoje)
-      ? Math.floor((hoje.getTime() - venc.getTime()) / (1000 * 60 * 60 * 24))
-      : 0;
-    const parceiro = item.tipo === 'receber'
-      ? ((item.clientes as { nome_razao_social?: string } | null)?.nome_razao_social) || '-'
-      : ((item.fornecedores as { nome_razao_social?: string } | null)?.nome_razao_social) || '-';
-    // Status efetivo derivado para chip/badge (display layer):
-    const effectiveStatus = (isOpen && atraso > 0) ? 'vencido' : status;
-    const stMeta = resolveStatus(financeiroStatusMap, effectiveStatus);
-    return {
-      lancamentoId: item.id as string,
-      clienteId: (item.cliente_id as string | null) ?? undefined,
-      fornecedorId: (item.fornecedor_id as string | null) ?? undefined,
-      tipo: item.tipo === 'receber' ? 'Receber' : 'Pagar',
-      parceiro,
-      descricao: item.descricao || "-",
-      valor,
-      valorEmAberto,
-      atraso,
-      status: effectiveStatus,
-      statusKey: stMeta.key,
-      statusKind: stMeta.kind,
-      vencimento: item.data_vencimento,
-      pagamento: item.data_pagamento,
-      banco: item.banco || "-",
-      formaPagamento: item.forma_pagamento || "-",
-    };
-  });
-
-  // 'vencido' aqui é o status derivado já presente nas rows.
-  const isOpenStatus = (s: string) => s === 'aberto' || s === 'parcial' || s === 'vencido';
-  const totalReceber = rows.filter((r) => r.tipo === 'Receber' && isOpenStatus(r.status)).reduce((s, r) => s + r.valorEmAberto, 0);
-  const totalPagar = rows.filter((r) => r.tipo === 'Pagar' && isOpenStatus(r.status)).reduce((s, r) => s + r.valorEmAberto, 0);
-  const totalVencido = rows.filter((r) => r.atraso > 0).reduce((s, r) => s + r.valorEmAberto, 0);
-  const totalPago = rows.filter((r) => r.status === 'pago').reduce((s, r) => s + r.valor, 0);
-
+  }, { onTruncated: () => { throw new Error("O relatório financeiro excede o limite seguro de consulta. Reduza o período; nenhum PDF parcial será gerado."); } });
+  const hoje=hojeFinanceiro();
+  const rows=data.map(item=>mapearFinanceiroDetalhe(item,hoje));
+  const total=resumirFinanceiroDetalhe(rows);
+  const receber=resumirFinanceiroDetalhe(rows.filter(r=>r.tipo==="Receber"));
+  const pagar=resumirFinanceiroDetalhe(rows.filter(r=>r.tipo==="Pagar"));
+  const totalReceber=receber.totalEmAberto,totalPagar=pagar.totalEmAberto;
+  const totalVencido=resumirFinanceiroDetalhe(rows.filter(r=>r.atraso>0)).totalEmAberto;
+  const totalPago=total.totalPago;
   return {
     title: "Contas a Pagar e Receber",
-    subtitle: "Títulos financeiros por tipo, status, parceiro e vencimento.",
+    subtitle: "Títulos e parcelas por vencimento. Valor da NF é referência fiscal; valores liquidados e em aberto são agregados financeiros atuais.",
     rows,
     chartData: [
-      { name: "A Receber", value: totalReceber },
-      { name: "A Pagar", value: totalPagar },
-      { name: "Vencido", value: totalVencido },
-      { name: "Pago", value: totalPago },
+      { name:"A Receber",value:totalReceber }, { name:"A Pagar",value:totalPagar },
+      { name:"Vencido",value:totalVencido }, { name:"Liquidado",value:totalPago },
     ],
-    kpis: { totalReceber, totalPagar, totalVencido, totalPago },
-    meta: {
-      kind: 'list',
-      valueNature: 'monetario',
-      timeAxis: { field: 'vencimento', label: 'vencimento', required: false },
-      drillDownReady: true,
-    },
+    totals:{totalTitulos:total.totalTitulos,totalValor:total.totalValor,totalPago,totalEmAberto:total.totalEmAberto,
+      totalRecebido:receber.totalPago,totalDesembolsado:pagar.totalPago},
+    kpis:{totalReceber,totalPagar,totalVencido,totalPago},
+    meta:{kind:"list",valueNature:"monetario",timeAxis:{field:"vencimento",label:"vencimento",required:false},drillDownReady:true},
   };
 }
 

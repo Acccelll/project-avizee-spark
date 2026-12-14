@@ -132,6 +132,8 @@ export function filtrarPorStatus<T extends Record<string, unknown>>(
   return rows.filter((r) => {
     // Prefer canonical statusKey when present (no substring heuristics).
     const key = r["statusKey"];
+    // Um título parcial vencido pertence aos dois recortes, sem duplicar a linha.
+    if (Array.isArray(r["statusKeys"])) return r["statusKeys"].some(k => typeof k === "string" && k.toLowerCase() === wanted);
     if (typeof key === "string" && key) return key.toLowerCase() === wanted;
     // Fallback for rows that haven't been migrated yet.
     const status = String(

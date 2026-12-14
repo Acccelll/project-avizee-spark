@@ -26,6 +26,8 @@ import type {
 import { exportarXmlsZip } from '@/services/fiscal/xmlBatchExport';
 import type { XmlArquivadoRow } from '@/types/relatorios-xml';
 import { logger } from "@/lib/logger";
+import { REPORT_HARD_CAP } from '@/services/relatorios/lib/fetchAllPages';
+import { exportarFinanceiroPdf } from '@/services/relatorios/financeiroPdf.service';
 
 const PDF_ROW_LIMIT = 200;
 const XLSX_ROW_LIMIT = 10000;
@@ -47,6 +49,7 @@ interface UseRelatorioExportArgs {
   empresaConfig: unknown;
   dataInicio: string;
   dataFim: string;
+  obterLinhasPdfFinanceiro?: () => Promise<Record<string, unknown>[]>;
 }
 
 export function useRelatorioExport({
@@ -58,6 +61,7 @@ export function useRelatorioExport({
   empresaConfig,
   dataInicio,
   dataFim,
+  obterLinhasPdfFinanceiro,
 }: UseRelatorioExportArgs) {
   const [isExporting, setIsExporting] = useState(false);
   const { confirm: confirmCsv, dialog: dialogCsv } = useConfirmDialog();
@@ -111,7 +115,7 @@ export function useRelatorioExport({
       return;
     }
     if (isExporting) return;
-    if (sortedRows.length > PDF_ROW_LIMIT) {
+    if (tipo !== 'financeiro' && sortedRows.length > PDF_ROW_LIMIT) {
       const ok = await confirmPdf({
         title: `PDF parcial — ${sortedRows.length.toLocaleString('pt-BR')} registros`,
         description: `O PDF exibe no máximo ${PDF_ROW_LIMIT} linhas. Este relatório tem ${sortedRows.length.toLocaleString('pt-BR')} registros — ${(sortedRows.length - PDF_ROW_LIMIT).toLocaleString('pt-BR')} não serão incluídos. Para o relatório completo, use Excel.`,
@@ -126,6 +130,16 @@ export function useRelatorioExport({
     const tid = toast.loading('Preparando dados...', { description: exportScopeDescription });
     setIsExporting(true);
     try {
+      if (tipo === 'financeiro') {
+        // Reconsulta o recorte aprovado no clique; não exporta snapshot anterior a uma baixa.
+        if (!obterLinhasPdfFinanceiro) throw new Error('Consulta financeira indisponível.');
+        const linhas = await obterLinhasPdfFinanceiro();
+        if (!linhas.length) { toast.warning('Nenhum título no recorte atualizado.', { id: tid }); return; }
+        toast.loading('Montando PDF financeiro...', { id: tid, description: linhas.length + ' títulos' });
+        await exportarFinanceiroPdf({rows:linhas,empresa:empresaConfig as import('@/services/export.service').EmpresaInfo|null,dataInicio,dataFim});
+        toast.success('PDF financeiro gerado com sucesso!', { id: tid, description: linhas.length + ' títulos · detalhamento completo' });
+        return;
+      }
       toast.loading('Montando PDF...', { id: tid, description: exportScopeDescription });
       await exportarParaPdf({
         titulo: resultado?.title || String(tipo),
@@ -146,7 +160,7 @@ export function useRelatorioExport({
         description: exportScopeDescription,
       });
     } catch (e) {
-      toast.error('Falha ao gerar PDF.', { id: tid });
+      toast.error(e instanceof Error ? e.message : 'Falha ao gerar PDF.', { id: tid });
       logger.error(e);
     } finally {
       setIsExporting(false);
@@ -258,7 +272,7 @@ export function useRelatorioExport({
     handleExportXlsx,
     handleExportXmlZip,
     xmlZipCount,
-    PDF_ROW_LIMIT,
+    PDF_ROW_LIMIT: tipo === 'financeiro' ? REPORT_HARD_CAP : PDF_ROW_LIMIT,
     XLSX_ROW_LIMIT,
     CSV_ROW_LIMIT,
     confirmDialogs: (
