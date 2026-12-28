@@ -31,7 +31,17 @@ async function renderNodeToPdf(node: HTMLElement) {
     import("html2canvas"),
     import("jspdf"),
   ]);
-  const canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: "#fff" });
+  // O html2canvas mede a linha do texto com um <img> temporário no body. O reset do
+  // Tailwind (img { display: block }) quebra essa medida: textos descem e o risco sobe.
+  const ajuste = document.createElement("style");
+  ajuste.textContent = "body > div > img { display: inline !important; }";
+  document.head.appendChild(ajuste);
+  let canvas: HTMLCanvasElement;
+  try {
+    canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: "#fff" });
+  } finally {
+    ajuste.remove();
+  }
   const imgData = canvas.toDataURL("image/png");
   const pdf = new jsPDF("p", "mm", "a4");
   const pdfWidth = pdf.internal.pageSize.getWidth();
