@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 interface Props {
   qtdItens: number;
   totalProdutos: number;
-  /** Desconto dado nos itens (já dentro de `totalProdutos`), em R$. */
+  /** Desconto dado nos itens, em R$. `totalProdutos` já vem líquido dele. */
   descontoItens?: number;
   /** Desconto extra sobre o total, em R$. */
   desconto?: number;
@@ -49,11 +49,11 @@ export function OrcamentoSidebarSummary({
         <div className="border-t pt-2 space-y-1.5">
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Produtos</span>
-            <span className="font-mono">{formatCurrency(totalProdutos)}</span>
+            <span className="font-mono">{formatCurrency(totalProdutos + descontoItens)}</span>
           </div>
           {descontoItens > 0 && (
-            <div className="flex justify-between text-[11px]">
-              <span className="text-muted-foreground">Desconto nos itens (incluso)</span>
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Desconto nos itens</span>
               <span className="font-mono text-success">−{formatCurrency(descontoItens)}</span>
             </div>
           )}

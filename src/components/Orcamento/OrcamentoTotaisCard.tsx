@@ -55,12 +55,14 @@ export function OrcamentoTotaisCard({ totalProdutos, descontoItens = 0, pesoTota
       )}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <div className="col-span-2 md:col-span-1 space-y-1.5">
-          <Label className="text-xs">Total Produtos</Label>
+          <Label className="text-xs">{descontoItens > 0 ? "Produtos (com desconto dos itens)" : "Total Produtos"}</Label>
           <div className="h-10 flex items-center px-3 bg-accent/30 rounded-md font-mono text-sm font-semibold">
             {formatCurrency(totalProdutos)}
           </div>
           {descontoItens > 0 && (
-            <p className="text-[11px] text-muted-foreground">Já com −{formatCurrency(descontoItens)} de desconto nos itens</p>
+            <p className="text-[11px] text-muted-foreground">
+              {formatCurrency(totalProdutos + descontoItens)} <span className="text-success">− {formatCurrency(descontoItens)} nos itens</span>
+            </p>
           )}
         </div>
         <div className="space-y-1.5">
@@ -117,6 +119,12 @@ export function OrcamentoTotaisCard({ totalProdutos, descontoItens = 0, pesoTota
           ) : (
             <span className="text-sm text-muted-foreground font-mono">Peso total: <strong>{formatWeightKg(pesoEffective)}</strong></span>
           )
+        )}
+        {descontoItens + form.desconto > 0 && (
+          <div className="w-full flex items-center justify-between sm:justify-end gap-3 text-sm">
+            <span className="text-muted-foreground">Desconto total</span>
+            <span className="font-semibold font-mono text-success">−{formatCurrency(descontoItens + form.desconto)}</span>
+          </div>
         )}
         <div className="ml-auto w-full sm:w-auto flex items-center justify-between sm:justify-end gap-3 rounded-lg bg-primary/5 px-3 py-2 sm:bg-transparent sm:px-0 sm:py-0">
           <span className="text-sm font-semibold text-foreground">Total Final</span>

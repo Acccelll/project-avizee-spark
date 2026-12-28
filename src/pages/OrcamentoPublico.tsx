@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { formatPercentual } from "@/lib/orcamentoDesconto";
+import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import type { ClienteSnapshot } from "@/types/database-views";
 
 interface ItemRow {
@@ -220,6 +220,7 @@ export default function OrcamentoPublico() {
   );
 
   const temDescontoItem = (data?.itens ?? []).some((it) => it.desconto_percentual > 0);
+  const descontoItens = somarDescontoItens(data?.itens ?? []);
   const totalProdutos = useMemo(
     () => (data?.itens ?? []).reduce((s, i) => s + (Number(i.valor_total) || 0), 0),
     [data?.itens],
@@ -431,7 +432,7 @@ export default function OrcamentoPublico() {
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>QTD</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UN.</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UNITÁRIO</th>
-                  {temDescontoItem && <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>DESC.</th>}
+                  {temDescontoItem && <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>DESCONTO</th>}
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>TOTAL</th>
                 </tr>
               </thead>
@@ -451,7 +452,7 @@ export default function OrcamentoPublico() {
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{it.quantidade}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "#3d3d3a" }}>{it.unidade}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{formatCurrency(it.valor_unitario)}</td>
-                    {temDescontoItem && <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{it.desconto_percentual > 0 ? formatPercentual(it.desconto_percentual) : "—"}</td>}
+                    {temDescontoItem && <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{it.desconto_percentual > 0 ? `−${formatCurrency(calcularDescontoItem(it).desconto)} (${formatPercentual(it.desconto_percentual)})` : "—"}</td>}
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{formatCurrency(it.valor_total)}</td>
                   </tr>
                 ))}
@@ -477,7 +478,7 @@ export default function OrcamentoPublico() {
                   <span><strong style={{ color: INK }}>{it.quantidade}</strong> {it.unidade}</span>
                   <span>×</span>
                   <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(it.valor_unitario)}</span>
-                  {it.desconto_percentual > 0 && <span style={{ color: ORANGE, fontWeight: 700 }}>−{formatPercentual(it.desconto_percentual)}</span>}
+                  {it.desconto_percentual > 0 && <span style={{ color: ORANGE, fontWeight: 700 }}>desconto de {formatPercentual(it.desconto_percentual)} (−{formatCurrency(calcularDescontoItem(it).desconto)})</span>}
                 </div>
               </div>
             ))}
@@ -528,8 +529,8 @@ export default function OrcamentoPublico() {
           <div style={{ background: "#fff", borderRadius: 12, border: `1px solid ${BORDER}`, borderTop: `4px solid ${ORANGE}`, padding: "16px 20px", display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 9, letterSpacing: 1.5, color: WINE, fontWeight: 700, marginBottom: 10 }}>RESUMO FINANCEIRO</div>
             <div style={{ fontSize: 13, lineHeight: 1.9 }}>
-              <Row label="Subtotal produtos" value={formatCurrency(totalProdutos)} />
-              {data.desconto > 0 && <Row label="(−) Desconto" value={formatCurrency(data.desconto)} />}
+              <Row label="Subtotal produtos" value={formatCurrency(totalProdutos + descontoItens)} />
+              {data.desconto + descontoItens > 0 && <Row label="(−) Desconto" value={formatCurrency(data.desconto + descontoItens)} />}
               {data.imposto_st > 0 && <Row label="(+) ICMS-ST" value={formatCurrency(data.imposto_st)} />}
               {data.imposto_ipi > 0 && <Row label="(+) IPI" value={formatCurrency(data.imposto_ipi)} />}
               {data.frete_valor > 0 && <Row label="(+) Frete" value={formatCurrency(data.frete_valor)} />}
