@@ -1,3 +1,4 @@
+import { formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -183,6 +184,7 @@ export function OrcamentoView({ id }: Props) {
   };
 
   const itemsSubtotal = items.reduce((s, i) => s + Number(i.valor_total || 0), 0);
+  const descontoItens = somarDescontoItens(items);
   const kpiItens = items.length;
   const kpiQtd = items.reduce((s, i) => s + Number(i.quantidade || 0), 0);
   const kpiPeso = Number(selected?.peso_total || 0);
@@ -521,6 +523,9 @@ export function OrcamentoView({ id }: Props) {
                     </td>
                     <td className="px-2 py-2 text-right font-mono">
                       {formatCurrency(i.valor_unitario)}
+                      {Number(i.desconto_percentual) > 0 && (
+                        <span className="block text-[10px] text-success">−{formatPercentual(Number(i.desconto_percentual))}</span>
+                      )}
                     </td>
                     <td className="px-2 py-2 text-right font-mono font-medium">
                       {formatCurrency(i.valor_total)}
@@ -559,6 +564,7 @@ export function OrcamentoView({ id }: Props) {
                 )}
                 <p className="text-[11px] text-muted-foreground font-mono">
                   Qtd: {i.quantidade}{i.unidade ? ` ${i.unidade}` : ""} · Unit.: {formatCurrency(i.valor_unitario)}
+                  {Number(i.desconto_percentual) > 0 ? ` · Desc.: ${formatPercentual(Number(i.desconto_percentual))}` : ""}
                 </p>
               </button>
             ))}
@@ -568,8 +574,8 @@ export function OrcamentoView({ id }: Props) {
         {/* --- TOTAIS --- */}
         <TabsContent value="totais" className="space-y-2 mt-3 text-sm">
           {[
-            { label: "Subtotal dos itens", value: itemsSubtotal, negative: false },
-            { label: "Desconto", value: Number(selected.desconto || 0), negative: true },
+            { label: descontoItens > 0 ? `Subtotal dos itens (já com −${formatCurrency(descontoItens)})` : "Subtotal dos itens", value: itemsSubtotal, negative: false },
+            { label: "Desconto extra no total", value: Number(selected.desconto || 0), negative: true },
             { label: "Imposto IPI", value: Number(selected.imposto_ipi || 0), negative: false },
             { label: "Imposto ST", value: Number(selected.imposto_st || 0), negative: false },
             { label: "Frete", value: Number(selected.frete_valor || 0), negative: false },

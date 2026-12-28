@@ -5,6 +5,10 @@ import { cn } from "@/lib/utils";
 interface Props {
   qtdItens: number;
   totalProdutos: number;
+  /** Desconto dado nos itens (já dentro de `totalProdutos`), em R$. */
+  descontoItens?: number;
+  /** Desconto extra sobre o total, em R$. */
+  desconto?: number;
   freteValor: number;
   valorTotal: number;
   pesoTotal?: number;
@@ -13,7 +17,7 @@ interface Props {
 
 export function OrcamentoSidebarSummary({
   qtdItens,
-  totalProdutos, freteValor, valorTotal,
+  totalProdutos, descontoItens = 0, desconto = 0, freteValor, valorTotal,
   pesoTotal, validade,
 }: Props) {
   const isExpired = validade ? new Date(validade) < new Date(new Date().toDateString()) : false;
@@ -47,6 +51,18 @@ export function OrcamentoSidebarSummary({
             <span className="text-muted-foreground">Produtos</span>
             <span className="font-mono">{formatCurrency(totalProdutos)}</span>
           </div>
+          {descontoItens > 0 && (
+            <div className="flex justify-between text-[11px]">
+              <span className="text-muted-foreground">Desconto nos itens (incluso)</span>
+              <span className="font-mono text-success">−{formatCurrency(descontoItens)}</span>
+            </div>
+          )}
+          {desconto > 0 && (
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Desconto extra</span>
+              <span className="font-mono text-success">−{formatCurrency(desconto)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Frete</span>
             <span className="font-mono">{formatCurrency(freteValor)}</span>

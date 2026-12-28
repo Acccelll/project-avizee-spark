@@ -19,6 +19,7 @@ import {
   aplicarPrecoEspecial,
   type RegraPrecoEspecial,
 } from "@/lib/precos-especiais";
+import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   DndContext,
@@ -150,13 +151,12 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
     const qty = Math.max(0, Number(item.quantidade || 0));
     const unit = Math.max(0, Number(item.valor_unitario || 0));
     const desconto = Math.min(100, Math.max(0, Number(item.desconto_percentual || 0)));
-    const subtotal = qty * unit * (1 - desconto / 100);
     return {
       ...item,
       quantidade: qty,
       valor_unitario: unit,
       desconto_percentual: desconto,
-      valor_total: subtotal,
+      valor_total: calcularDescontoItem({ quantidade: qty, valor_unitario: unit, desconto_percentual: desconto }).total,
       peso_total: qty * (item.peso_unitario || 0),
     };
   };
@@ -227,6 +227,7 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
   };
 
   const subtotal = useMemo(() => items.reduce((acc, item) => acc + Number(item.valor_total || 0), 0), [items]);
+  const descontoItens = useMemo(() => somarDescontoItens(items), [items]);
   const activeDetailProduct = produtos.find((p) => p.id === detailProductId);
   const productMap = useMemo(() => {
     const map = new Map<string, ProductWithForn>();
@@ -330,9 +331,9 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
               <th className={`text-left text-[11px] font-semibold uppercase tracking-wider px-2 py-2 ${compact ? 'hidden lg:table-cell' : ''}`}>Código</th>
               <th className="text-left text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Descrição</th>
               <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Qtd.</th>
-              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Unitário</th>
-              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">%</th>
-              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Subtotal</th>
+              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Unitário (cheio)</th>
+              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2 min-w-[92px]">Desc. %</th>
+              <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2 min-w-[120px]">Total do item</th>
               <th className="text-right text-[11px] font-semibold uppercase tracking-wider px-2 py-2">Ações</th>
             </tr>
           </thead>
@@ -351,6 +352,7 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
                   ? Number(specialRecord.preco_especial)
                   : (prod?.preco_venda || 0);
               const isUnlinked = Boolean(item._unlinked);
+              const desc = calcularDescontoItem(item);
               return (
                 <tr
                   key={item.id ?? `row-${item.produto_id || "new"}-${idx}`}
@@ -394,8 +396,29 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
                       </div>
                     )}
                   </td>
-                  <td className="px-2 py-1.5"><Input type="number" className="h-7 text-right text-xs" value={item.desconto_percentual || 0} onChange={(e) => updateItem(idx, "desconto_percentual", Number(e.target.value))} /></td>
-                  <td className="px-2 py-1.5 text-right font-semibold text-xs">{formatCurrency(item.valor_total || 0)}</td>
+                  <td className="px-2 py-1.5">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="any"
+                      placeholder="0"
+                      aria-label={`Desconto em % do item ${item.descricao_snapshot || idx + 1}`}
+                      className={`h-7 text-right text-xs ${desc.temDesconto ? "border-primary font-semibold text-primary" : ""}`}
+                      value={item.desconto_percentual || ""}
+                      onChange={(e) => updateItem(idx, "desconto_percentual", Number(e.target.value))}
+                    />
+                    {desc.temDesconto && (
+                      <p className="mt-1 text-right text-[11px] text-muted-foreground whitespace-nowrap">
+                        un. <span className="font-semibold text-foreground">{formatCurrency(desc.unitarioLiquido)}</span>
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-xs whitespace-nowrap">
+                    {desc.temDesconto && <s className="block text-[11px] text-muted-foreground">{formatCurrency(desc.bruto)}</s>}
+                    <span className="font-semibold">{formatCurrency(item.valor_total || 0)}</span>
+                    {desc.temDesconto && <span className="block text-[11px] text-success">−{formatCurrency(desc.desconto)}</span>}
+                  </td>
                   <td className="px-2 py-1.5">
                     <div className="flex justify-end gap-1">
                       <Button
@@ -478,7 +501,10 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
       <div className="flex items-center justify-between p-4 border-b flex-wrap gap-2">
         <h3 className="font-semibold text-foreground">Itens do Orçamento</h3>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="rounded-md border bg-muted/30 px-2 py-1 text-xs font-medium">Subtotal dos itens: {formatCurrency(subtotal)}</div>
+          <div className="rounded-md border bg-muted/30 px-2 py-1 text-xs font-medium">
+            Total dos itens: {formatCurrency(subtotal)}
+            {descontoItens > 0 && <span className="ml-1 text-success">(desconto −{formatCurrency(descontoItens)})</span>}
+          </div>
           <Button size="sm" variant="outline" onClick={() => setImportOpen(true)} className="gap-1" aria-label="Importar texto"><Upload className="h-3.5 w-3.5" /><span>Importar</span></Button>
           <Button size="sm" variant="outline" onClick={() => setExpandedOpen(true)} className="gap-1"><Maximize2 className="h-3.5 w-3.5" />Tela cheia</Button>
           <Button size="sm" onClick={addItem} className="gap-1.5"><Plus className="w-4 h-4" />Adicionar Item</Button>
@@ -602,6 +628,7 @@ function SortableMobileCard({
       ? Number(specialRecord.preco_especial)
       : (prod?.preco_venda || 0);
   const isUnlinked = Boolean(item._unlinked);
+  const desc = calcularDescontoItem(item);
 
   return (
     <div
@@ -687,7 +714,7 @@ function SortableMobileCard({
           />
         </div>
         <div>
-          <label className="text-[10px] uppercase tracking-wider text-muted-foreground">Unitário</label>
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground">Unit. cheio</label>
           <Input
             type="number"
             inputMode="decimal"
@@ -701,8 +728,13 @@ function SortableMobileCard({
           <Input
             type="number"
             inputMode="decimal"
-            className="h-10 text-right"
-            value={item.desconto_percentual || 0}
+            min={0}
+            max={100}
+            step="any"
+            placeholder="0"
+            aria-label={`Desconto em % do item ${idx + 1}`}
+            className={`h-10 text-right ${desc.temDesconto ? "border-primary font-semibold text-primary" : ""}`}
+            value={item.desconto_percentual || ""}
             onChange={(e) => onUpdate(idx, "desconto_percentual", Number(e.target.value))}
           />
         </div>
@@ -717,9 +749,26 @@ function SortableMobileCard({
         />
       )}
 
-      {/* Subtotal */}
+      {/* Desconto aplicado: de → por, e quanto saiu da linha */}
+      {desc.temDesconto && (
+        <div className="rounded-md bg-primary/5 px-2.5 py-2 text-xs space-y-1" aria-live="polite">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-muted-foreground">Unitário com {formatPercentual(desc.percentual)}</span>
+            <span className="tabular-nums">
+              <s className="text-muted-foreground mr-1.5">{formatCurrency(item.valor_unitario || 0)}</s>
+              <span className="font-semibold">{formatCurrency(desc.unitarioLiquido)}</span>
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-muted-foreground">Desconto no item</span>
+            <span className="font-semibold text-success tabular-nums">−{formatCurrency(desc.desconto)}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Total do item */}
       <div className="flex items-baseline justify-between pt-1 border-t">
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Subtotal</span>
+        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Total do item</span>
         <span className="text-base font-bold text-primary tabular-nums">{formatCurrency(item.valor_total || 0)}</span>
       </div>
     </div>

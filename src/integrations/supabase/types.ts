@@ -7789,6 +7789,7 @@ export type Database = {
           codigo_snapshot: string | null
           created_at: string
           custo_unitario: number | null
+          desconto_percentual: number
           descricao_snapshot: string | null
           id: string
           orcamento_id: string
@@ -7805,6 +7806,7 @@ export type Database = {
           codigo_snapshot?: string | null
           created_at?: string
           custo_unitario?: number | null
+          desconto_percentual?: number
           descricao_snapshot?: string | null
           id?: string
           orcamento_id: string
@@ -7821,6 +7823,7 @@ export type Database = {
           codigo_snapshot?: string | null
           created_at?: string
           custo_unitario?: number | null
+          desconto_percentual?: number
           descricao_snapshot?: string | null
           id?: string
           orcamento_id?: string

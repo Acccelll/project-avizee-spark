@@ -4,6 +4,7 @@ import {
   aplicarPrecosEspeciaisEmLote,
   type RegraPrecoEspecial,
 } from "@/lib/precos-especiais";
+import { calcularDescontoItem } from "@/lib/orcamentoDesconto";
 import { type ClienteSnapshot } from "./types";
 
 /** Mapeia uma linha de `clientes` para o snapshot embutido no orçamento. */
@@ -54,7 +55,7 @@ export function recalcItemsWithSpecialPrices(
     return {
       ...item,
       valor_unitario: novoPreco,
-      valor_total: Math.round(item.quantidade * novoPreco * 100) / 100,
+      valor_total: calcularDescontoItem({ ...item, valor_unitario: novoPreco }).total,
     };
   });
   return { items: next, changedCount: alterados.length };

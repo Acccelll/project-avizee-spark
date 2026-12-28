@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { PageShell } from "@/components/PageShell";
+import { somarDescontoItens } from "@/lib/orcamentoDesconto";
 import { OrcamentoSidebarSummary } from "@/components/Orcamento/OrcamentoSidebarSummary";
 import { QuickAddClientModal } from "@/components/QuickAddClientModal";
 import { useOrcamentoForm } from "@/pages/comercial/orcamento-form/useOrcamentoForm";
@@ -170,6 +171,7 @@ export default function OrcamentoForm() {
         <div className="hidden lg:col-span-4 lg:block">
           <OrcamentoSidebarSummary
             qtdItens={v.items.filter(i => i.produto_id).length} totalProdutos={v.totalProdutos}
+            descontoItens={somarDescontoItens(v.items)} desconto={v.desconto}
             freteValor={v.freteValor} valorTotal={v.valorTotal}
             pesoTotal={v.pesoTotal} validade={v.validade}
           />
