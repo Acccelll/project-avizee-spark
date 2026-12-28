@@ -385,6 +385,11 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
                   </td>
                   <td className="px-2 py-1.5">
                     <Input type="number" className="h-7 text-right text-xs" value={item.valor_unitario || ""} onChange={(e) => updateItem(idx, "valor_unitario", Number(e.target.value))} />
+                    {desc.temDesconto && (
+                      <p className="mt-1 text-right text-[11px] text-muted-foreground whitespace-nowrap">
+                        <s>{formatCurrency(item.valor_unitario || 0)}</s> <span className="font-semibold text-foreground">{formatCurrency(desc.unitarioLiquido)}</span>
+                      </p>
+                    )}
                     {hasSpecial && (
                       <div className="mt-1">
                         <Input
@@ -408,11 +413,6 @@ export function OrcamentoItemsGrid({ items, onChange, produtos, precosEspeciais 
                       value={item.desconto_percentual || ""}
                       onChange={(e) => updateItem(idx, "desconto_percentual", Number(e.target.value))}
                     />
-                    {desc.temDesconto && (
-                      <p className="mt-1 text-right text-[11px] text-muted-foreground whitespace-nowrap">
-                        un. <span className="font-semibold text-foreground">{formatCurrency(desc.unitarioLiquido)}</span>
-                      </p>
-                    )}
                   </td>
                   <td className="px-2 py-1.5 text-right text-xs whitespace-nowrap">
                     {desc.temDesconto && <s className="block text-[11px] text-muted-foreground">{formatCurrency(desc.bruto)}</s>}

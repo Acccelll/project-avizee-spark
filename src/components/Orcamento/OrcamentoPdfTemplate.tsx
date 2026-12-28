@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
+import { calcularDescontoItem, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import type { OrcamentoItem } from "./OrcamentoItemsGrid";
 
 interface ClienteSnapshot {
@@ -78,7 +78,6 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
 
   // Pad items to minimum 18 empty rows for visual consistency (no borders on empties)
   const realItems = items.filter(i => i.produto_id);
-  const temDescontoItem = realItems.some((i) => Number(i.desconto_percentual) > 0);
   // Linha final: produtos pelo preço cheio e desconto total (itens + extra).
   const descontoItens = somarDescontoItens(realItems);
   const minRows = 18;
@@ -172,7 +171,6 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "7%" }}>Qtd.</th>
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "7%" }}>Un.</th>
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "12%" }}>Unit.</th>
-            {temDescontoItem && <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "11%" }}>Desconto</th>}
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", width: "13%" }}>Total</th>
           </tr>
         </thead>
@@ -184,14 +182,13 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
               <td style={{ padding: "3px 8px", textAlign: "center" }}>{item.variacao}</td>
               <td style={{ padding: "3px 8px", textAlign: "center", ...numericTextStyle }}>{item.quantidade || ""}</td>
               <td style={{ padding: "3px 8px", textAlign: "center" }}>{item.unidade}</td>
-              <td style={{ padding: "3px 8px", textAlign: "right", ...numericTextStyle }}>{item.valor_unitario ? fmtMoney(item.valor_unitario) : ""}</td>
-              {temDescontoItem && <td style={{ padding: "3px 8px", textAlign: "center", ...numericTextStyle }}>{Number(item.desconto_percentual) > 0 ? `−${fmtMoney(calcularDescontoItem(item).desconto)} (${formatPercentual(Number(item.desconto_percentual))})` : "—"}</td>}
+              <td style={{ padding: "3px 8px", textAlign: "right", ...numericTextStyle }}>{calcularDescontoItem(item).temDesconto ? (<><div style={{ fontSize: "8.5px", color: "#777", textDecoration: "line-through", whiteSpace: "nowrap" }}>{fmtMoney(item.valor_unitario)}</div><div style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{fmtMoney(calcularDescontoItem(item).unitarioLiquido)}</div></>) : item.valor_unitario ? fmtMoney(item.valor_unitario) : ""}</td>
               <td style={{ padding: "3px 8px", textAlign: "right", ...numericTextStyle }}>{item.valor_total ? fmtMoney(item.valor_total) : ""}</td>
             </tr>
           ))}
           {Array.from({ length: emptyRows }).map((_, idx) => (
             <tr key={`e-${idx}`} style={{ height: "16px" }}>
-              <td colSpan={temDescontoItem ? 8 : 7} style={{ padding: 0, border: "none" }}>&nbsp;</td>
+              <td colSpan={7} style={{ padding: 0, border: "none" }}>&nbsp;</td>
             </tr>
           ))}
         </tbody>
