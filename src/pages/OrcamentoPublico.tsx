@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
+import { calcularDescontoItem, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import type { ClienteSnapshot } from "@/types/database-views";
 
 interface ItemRow {
@@ -219,7 +219,6 @@ export default function OrcamentoPublico() {
     [data?.validade],
   );
 
-  const temDescontoItem = (data?.itens ?? []).some((it) => it.desconto_percentual > 0);
   const descontoItens = somarDescontoItens(data?.itens ?? []);
   const totalProdutos = useMemo(
     () => (data?.itens ?? []).reduce((s, i) => s + (Number(i.valor_total) || 0), 0),
@@ -432,7 +431,6 @@ export default function OrcamentoPublico() {
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>QTD</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UN.</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UNITÁRIO</th>
-                  {temDescontoItem && <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>DESCONTO</th>}
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>TOTAL</th>
                 </tr>
               </thead>
@@ -451,8 +449,7 @@ export default function OrcamentoPublico() {
                     </td>
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{it.quantidade}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "#3d3d3a" }}>{it.unidade}</td>
-                    <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{formatCurrency(it.valor_unitario)}</td>
-                    {temDescontoItem && <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{it.desconto_percentual > 0 ? `−${formatCurrency(calcularDescontoItem(it).desconto)} (${formatPercentual(it.desconto_percentual)})` : "—"}</td>}
+                    <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{it.desconto_percentual > 0 ? (<><s style={{ display: "block", fontSize: 11.5, color: "#7a6a48" }}>{formatCurrency(it.valor_unitario)}</s><strong style={{ color: INK }}>{formatCurrency(calcularDescontoItem(it).unitarioLiquido)}</strong></>) : formatCurrency(it.valor_unitario)}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{formatCurrency(it.valor_total)}</td>
                   </tr>
                 ))}
@@ -477,8 +474,7 @@ export default function OrcamentoPublico() {
                 <div style={{ marginTop: 6, fontSize: 12.5, color: "#3d3d3a", display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <span><strong style={{ color: INK }}>{it.quantidade}</strong> {it.unidade}</span>
                   <span>×</span>
-                  <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(it.valor_unitario)}</span>
-                  {it.desconto_percentual > 0 && <span style={{ color: ORANGE, fontWeight: 700 }}>desconto de {formatPercentual(it.desconto_percentual)} (−{formatCurrency(calcularDescontoItem(it).desconto)})</span>}
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>{it.desconto_percentual > 0 ? (<><s style={{ marginRight: 6, fontSize: 11.5, color: "#7a6a48" }}>{formatCurrency(it.valor_unitario)}</s><strong style={{ color: INK }}>{formatCurrency(calcularDescontoItem(it).unitarioLiquido)}</strong></>) : formatCurrency(it.valor_unitario)}</span>
                 </div>
               </div>
             ))}

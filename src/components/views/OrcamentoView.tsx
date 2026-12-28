@@ -1,4 +1,4 @@
-import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "@/lib/orcamentoDesconto";
+import { calcularDescontoItem, somarDescontoItens } from "@/lib/orcamentoDesconto";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -522,10 +522,12 @@ export function OrcamentoView({ id }: Props) {
                       {i.quantidade}{i.unidade ? ` ${i.unidade}` : ""}
                     </td>
                     <td className="px-2 py-2 text-right font-mono">
-                      {formatCurrency(i.valor_unitario)}
-                      {Number(i.desconto_percentual) > 0 && (
-                        <span className="block text-[10px] text-success whitespace-nowrap">−{formatCurrency(calcularDescontoItem(i).desconto)} ({formatPercentual(Number(i.desconto_percentual))})</span>
-                      )}
+                      {Number(i.desconto_percentual) > 0 ? (
+                        <>
+                          <s className="block text-[10px] text-muted-foreground">{formatCurrency(i.valor_unitario)}</s>
+                          <span className="font-medium">{formatCurrency(calcularDescontoItem(i).unitarioLiquido)}</span>
+                        </>
+                      ) : formatCurrency(i.valor_unitario)}
                     </td>
                     <td className="px-2 py-2 text-right font-mono font-medium">
                       {formatCurrency(i.valor_total)}
@@ -563,8 +565,10 @@ export function OrcamentoView({ id }: Props) {
                   <p className="text-[10px] text-muted-foreground">{i.variacao}</p>
                 )}
                 <p className="text-[11px] text-muted-foreground font-mono">
-                  Qtd: {i.quantidade}{i.unidade ? ` ${i.unidade}` : ""} · Unit.: {formatCurrency(i.valor_unitario)}
-                  {Number(i.desconto_percentual) > 0 ? ` · Desc.: −${formatCurrency(calcularDescontoItem(i).desconto)} (${formatPercentual(Number(i.desconto_percentual))})` : ""}
+                  Qtd: {i.quantidade}{i.unidade ? ` ${i.unidade}` : ""} · Unit.:{" "}
+                  {Number(i.desconto_percentual) > 0 ? (
+                    <><s>{formatCurrency(i.valor_unitario)}</s> <span className="font-semibold text-foreground">{formatCurrency(calcularDescontoItem(i).unitarioLiquido)}</span></>
+                  ) : formatCurrency(i.valor_unitario)}
                 </p>
               </button>
             ))}
