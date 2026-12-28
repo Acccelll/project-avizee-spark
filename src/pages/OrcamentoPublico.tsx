@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { formatPercentual } from "@/lib/orcamentoDesconto";
 import type { ClienteSnapshot } from "@/types/database-views";
 
 interface ItemRow {
@@ -26,6 +27,7 @@ interface ItemRow {
   quantidade: number;
   unidade: string;
   valor_unitario: number;
+  desconto_percentual: number;
   valor_total: number;
   variacao: string | null;
   peso_unitario: number | null;
@@ -158,6 +160,7 @@ export default function OrcamentoPublico() {
           quantidade: number;
           unidade: string;
           valor_unitario: number;
+          desconto_percentual?: number | string | null;
           valor_total: number;
           variacao: string | null;
           peso_unitario?: number | null;
@@ -197,6 +200,7 @@ export default function OrcamentoPublico() {
           quantidade: it.quantidade,
           unidade: it.unidade,
           valor_unitario: it.valor_unitario,
+          desconto_percentual: Number(it.desconto_percentual || 0),
           valor_total: it.valor_total,
           variacao: it.variacao,
           peso_unitario: it.peso_unitario ?? null,
@@ -215,6 +219,7 @@ export default function OrcamentoPublico() {
     [data?.validade],
   );
 
+  const temDescontoItem = (data?.itens ?? []).some((it) => it.desconto_percentual > 0);
   const totalProdutos = useMemo(
     () => (data?.itens ?? []).reduce((s, i) => s + (Number(i.valor_total) || 0), 0),
     [data?.itens],
@@ -426,6 +431,7 @@ export default function OrcamentoPublico() {
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>QTD</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UN.</th>
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>UNITÁRIO</th>
+                  {temDescontoItem && <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>DESC.</th>}
                   <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4 }}>TOTAL</th>
                 </tr>
               </thead>
@@ -445,6 +451,7 @@ export default function OrcamentoPublico() {
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{it.quantidade}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "#3d3d3a" }}>{it.unidade}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{formatCurrency(it.valor_unitario)}</td>
+                    {temDescontoItem && <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3d3d3a" }}>{it.desconto_percentual > 0 ? formatPercentual(it.desconto_percentual) : "—"}</td>}
                     <td style={{ padding: "8px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{formatCurrency(it.valor_total)}</td>
                   </tr>
                 ))}
@@ -470,6 +477,7 @@ export default function OrcamentoPublico() {
                   <span><strong style={{ color: INK }}>{it.quantidade}</strong> {it.unidade}</span>
                   <span>×</span>
                   <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(it.valor_unitario)}</span>
+                  {it.desconto_percentual > 0 && <span style={{ color: ORANGE, fontWeight: 700 }}>−{formatPercentual(it.desconto_percentual)}</span>}
                 </div>
               </div>
             ))}

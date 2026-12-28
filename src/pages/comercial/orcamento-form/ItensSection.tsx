@@ -5,6 +5,7 @@ import {
   type RentabilidadeScenarioConfig,
 } from "@/components/Orcamento/OrcamentoInternalAnalysisPanel";
 import { OrcamentoTotaisCard } from "@/components/Orcamento/OrcamentoTotaisCard";
+import { somarDescontoItens } from "@/lib/orcamentoDesconto";
 import { MobileSection } from "./MobileSection";
 import type { Tables } from "@/integrations/supabase/types";
 import type { OrcamentoInternalAccess } from "@/lib/orcamentoInternalAccess";
@@ -85,6 +86,7 @@ export function ItensSection({
 
       <OrcamentoTotaisCard
         totalProdutos={totalProdutos}
+        descontoItens={somarDescontoItens(items)}
         pesoTotal={pesoTotalCalculado}
         pesoOverride={pesoTotalOverride}
         onPesoOverrideChange={onPesoOverrideChange}

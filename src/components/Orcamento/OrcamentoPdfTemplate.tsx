@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { formatPercentual } from "@/lib/orcamentoDesconto";
 import type { OrcamentoItem } from "./OrcamentoItemsGrid";
 
 interface ClienteSnapshot {
@@ -77,6 +78,7 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
 
   // Pad items to minimum 18 empty rows for visual consistency (no borders on empties)
   const realItems = items.filter(i => i.produto_id);
+  const temDescontoItem = realItems.some((i) => Number(i.desconto_percentual) > 0);
   const minRows = 18;
   const emptyRows = Math.max(0, minRows - realItems.length);
 
@@ -168,6 +170,7 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "7%" }}>Qtd.</th>
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "7%" }}>Un.</th>
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "12%" }}>Unit.</th>
+            {temDescontoItem && <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", borderRight: "1px solid rgba(255,255,255,0.5)", width: "8%" }}>Desc.</th>}
             <th style={{ textAlign: "center", padding: "5px 6px", fontWeight: 700, fontSize: "10px", backgroundColor: ORANGE, color: "#fff", width: "13%" }}>Total</th>
           </tr>
         </thead>
@@ -180,12 +183,13 @@ export const OrcamentoPdfTemplate = forwardRef<HTMLDivElement, Props>(({
               <td style={{ padding: "3px 8px", textAlign: "center", ...numericTextStyle }}>{item.quantidade || ""}</td>
               <td style={{ padding: "3px 8px", textAlign: "center" }}>{item.unidade}</td>
               <td style={{ padding: "3px 8px", textAlign: "right", ...numericTextStyle }}>{item.valor_unitario ? fmtMoney(item.valor_unitario) : ""}</td>
+              {temDescontoItem && <td style={{ padding: "3px 8px", textAlign: "center", ...numericTextStyle }}>{item.desconto_percentual ? formatPercentual(Number(item.desconto_percentual)) : "—"}</td>}
               <td style={{ padding: "3px 8px", textAlign: "right", ...numericTextStyle }}>{item.valor_total ? fmtMoney(item.valor_total) : ""}</td>
             </tr>
           ))}
           {Array.from({ length: emptyRows }).map((_, idx) => (
             <tr key={`e-${idx}`} style={{ height: "16px" }}>
-              <td colSpan={7} style={{ padding: 0, border: "none" }}>&nbsp;</td>
+              <td colSpan={temDescontoItem ? 8 : 7} style={{ padding: 0, border: "none" }}>&nbsp;</td>
             </tr>
           ))}
         </tbody>

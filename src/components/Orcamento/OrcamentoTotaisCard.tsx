@@ -15,6 +15,8 @@ interface TotaisForm {
 
 interface Props {
   totalProdutos: number;
+  /** Soma dos descontos já aplicados nos itens (R$); informativo. */
+  descontoItens?: number;
   pesoTotal?: number;
   /** Quando definido, indica que o peso foi sobrescrito manualmente.
    *  Se `null`, usa o peso calculado (`pesoTotal`). */
@@ -28,7 +30,7 @@ interface Props {
   onClearFrete?: () => void;
 }
 
-export function OrcamentoTotaisCard({ totalProdutos, pesoTotal, pesoOverride, onPesoOverrideChange, form, onChange, freteSimulacaoId, freteServico, onClearFrete }: Props) {
+export function OrcamentoTotaisCard({ totalProdutos, descontoItens = 0, pesoTotal, pesoOverride, onPesoOverrideChange, form, onChange, freteSimulacaoId, freteServico, onClearFrete }: Props) {
   const valorTotal = totalProdutos - form.desconto + form.imposto_st + form.imposto_ipi + form.frete_valor + form.outras_despesas;
   const isOverridden = pesoOverride !== null && pesoOverride !== undefined;
   const pesoEffective = isOverridden ? Number(pesoOverride) : (pesoTotal ?? 0);
@@ -57,10 +59,13 @@ export function OrcamentoTotaisCard({ totalProdutos, pesoTotal, pesoOverride, on
           <div className="h-10 flex items-center px-3 bg-accent/30 rounded-md font-mono text-sm font-semibold">
             {formatCurrency(totalProdutos)}
           </div>
+          {descontoItens > 0 && (
+            <p className="text-[11px] text-muted-foreground">Já com −{formatCurrency(descontoItens)} de desconto nos itens</p>
+          )}
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">(-) Desconto</Label>
-          <Input type="number" step="0.01" min="0" className="font-mono text-sm" value={form.desconto || ""} onChange={(e) => onChange("desconto", Number(e.target.value))} />
+          <Label className="text-xs" htmlFor="orcamento-desconto-total">(-) Desconto extra (R$)</Label>
+          <Input id="orcamento-desconto-total" type="number" step="0.01" min="0" className="font-mono text-sm" value={form.desconto || ""} onChange={(e) => onChange("desconto", Number(e.target.value))} />
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">(+) Imposto S.T.</Label>

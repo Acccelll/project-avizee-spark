@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { formatPercentual } from "@/lib/orcamentoDesconto";
 import type { OrcamentoItem } from "./OrcamentoItemsGrid";
 import { cpfCnpjMask, cepMask, phoneMask } from "@/utils/masks";
 
@@ -52,6 +53,7 @@ export const OrcamentoPdfTemplateBrand = forwardRef<HTMLDivElement, Props>(({
   };
 
   const realItems = items.filter(i => i.produto_id);
+  const temDescontoItem = realItems.some((i) => Number(i.desconto_percentual) > 0);
   const MIN_ROWS = 10;
   const fillerRows = Math.max(0, MIN_ROWS - realItems.length);
   const empresaNome = empresa?.razao_social || "AVIZEE EQUIPAMENTOS LTDA";
@@ -219,6 +221,7 @@ export const OrcamentoPdfTemplateBrand = forwardRef<HTMLDivElement, Props>(({
               <th style={{ ...thBase, textAlign: "right", width: "54px" }}>Qtd.</th>
               <th style={{ ...thBase, textAlign: "left", width: "40px" }}>Un.</th>
               <th style={{ ...thBase, textAlign: "right", width: "102px" }}>Unit.</th>
+              {temDescontoItem && <th style={{ ...thBase, textAlign: "right", width: "58px" }}>Desc.</th>}
               <th style={{ ...thBase, textAlign: "right", width: "112px" }}>Total</th>
             </tr>
           </thead>
@@ -231,6 +234,7 @@ export const OrcamentoPdfTemplateBrand = forwardRef<HTMLDivElement, Props>(({
                 <td style={{ ...tdBase, ...mono, textAlign: "right", fontWeight: 600 }}>{item.quantidade || ""}</td>
                 <td style={{ ...tdBase, ...mono, color: MUTED }}>{item.unidade}</td>
                 <td style={{ ...tdBase, ...mono, textAlign: "right" }}>{item.valor_unitario ? fmtMoney(item.valor_unitario) : ""}</td>
+                {temDescontoItem && <td style={{ ...tdBase, ...mono, textAlign: "right" }}>{item.desconto_percentual ? formatPercentual(Number(item.desconto_percentual)) : "—"}</td>}
                 <td style={{ ...tdBase, ...mono, textAlign: "right", fontWeight: 700 }}>{item.valor_total ? fmtMoney(item.valor_total) : ""}</td>
               </tr>
             ))}
@@ -239,6 +243,7 @@ export const OrcamentoPdfTemplateBrand = forwardRef<HTMLDivElement, Props>(({
                 <td style={{ ...tdBase }}>&nbsp;</td>
                 <td style={tdBase}></td><td style={tdBase}></td><td style={tdBase}></td>
                 <td style={tdBase}></td><td style={tdBase}></td><td style={tdBase}></td>
+                {temDescontoItem && <td style={tdBase}></td>}
               </tr>
             ))}
           </tbody>

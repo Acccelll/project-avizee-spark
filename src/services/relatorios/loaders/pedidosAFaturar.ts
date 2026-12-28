@@ -23,6 +23,7 @@
  * (DZ, UN, CX…), e somá-las não tem significado.
  */
 
+import { calcularDescontoItem } from "@/lib/orcamentoDesconto";
 import { supabase } from "@/integrations/supabase/client";
 import type { FiltroRelatorio, RelatorioResultado } from "@/services/relatorios/lib/shared";
 import { fetchAllPages } from "@/services/relatorios/lib/fetchAllPages";
@@ -373,6 +374,7 @@ interface RawItem {
   quantidade: number | null;
   unidade: string | null;
   valor_unitario: number | null;
+  desconto_percentual: number | null;
   produtos: {
     codigo_interno: string | null;
     nome: string | null;
@@ -450,7 +452,7 @@ export async function loadPedidosAFaturar(filtros: FiltroRelatorio): Promise<Rel
           .from("orcamentos_itens")
           .select(
             `id, orcamento_id, produto_id, codigo_snapshot, descricao_snapshot, variacao, quantidade,
-             unidade, valor_unitario,
+             unidade, valor_unitario, desconto_percentual,
              produtos(codigo_interno, nome, estoque_atual, estoque_reservado, grupos_produto(aviso_interno))`,
           )
           .in("orcamento_id", lote)
@@ -501,7 +503,7 @@ export async function loadPedidosAFaturar(filtros: FiltroRelatorio): Promise<Rel
       qtdPedida,
       qtdFaturada,
       qtdPendente,
-      valorUnitario: Number(raw.valor_unitario ?? 0),
+      valorUnitario: calcularDescontoItem({ valor_unitario: raw.valor_unitario, desconto_percentual: raw.desconto_percentual }).unitarioLiquido,
       estoqueDisponivel: estoque,
       aviso: raw.produtos?.grupos_produto?.aviso_interno?.trim() ?? "",
     });

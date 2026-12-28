@@ -19,7 +19,7 @@ export const orcamentosHelp: HelpEntry = {
     },
     {
       heading: 'Itens, descontos e tributação',
-      body: 'Adicione itens com preço de tabela ou condição especial (cliente > grupo > tabela base). Descontos aceitam % ou R$, por item ou no total. Impostos são calculados automaticamente conforme regime tributário, NCM e CFOP padrão da operação.',
+      body: 'Adicione itens com preço de tabela ou condição especial (cliente > grupo > tabela base). O desconto do item é em % sobre o unitário cheio: a linha mostra o unitário com desconto, quanto saiu em R$ e o total do item. O desconto extra no total é em R$ e soma aos descontos dos itens. Impostos são calculados automaticamente conforme regime tributário, NCM e CFOP padrão da operação.',
     },
     {
       heading: 'Rentabilidade',
@@ -75,7 +75,7 @@ export const orcamentosHelp: HelpEntry = {
     {
       target: '',
       title: 'Aba Itens',
-      body: 'Adicione produtos buscando por código, nome ou EAN. Aplique desconto por linha ou no total. Os impostos são calculados automaticamente.',
+      body: 'Adicione produtos buscando por código, nome ou EAN. Aplique desconto em % por linha ou em R$ no total. Os impostos são calculados automaticamente.',
     },
     {
       target: '',
