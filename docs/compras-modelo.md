@@ -53,3 +53,11 @@ Terminais: `recebido`, `cancelado`. Validação por `trg_pedido_compra_transicao
 ## Compatibilidade
 - `pedidos_compra.condicoes_pagamento` (plural) marcada como **DEPRECATED**; usar `condicao_pagamento` (singular).
 - Aliases `finalizada→aprovada` e `recebido_parcial→parcialmente_recebido` mantidos como leitura defensiva no front (`comprasStatus.ts`), mas o banco já não aceita os valores legados.
+
+## Estoque automático por nota (a partir de 01/01/2027)
+- Data em `estoque_automatico_vigente(date)` e em `src/lib/estoqueAutomatico.ts`; vale a **data de emissão** da nota.
+- A nota fiscal **concluída** é a única origem do movimento de `tipo_item = 'produto'`: entrada soma, saída baixa. Insumos seguem manuais.
+- NF de venda não conclui com saldo insuficiente. A opção "Movimenta Estoque" pode ser desmarcada em remessas e compras de uso e consumo.
+- `receber_compra` e `expedir_remessa` deixam de movimentar saldo a partir da mesma data.
+- `recalcular_recebimento_pedido_compra` atualiza recebido e situação quando a NF vinculada é concluída, estornada ou desvinculada.
+- Falta para pedidos de clientes × compras em aberto: relatório **Pedidos a faturar**.

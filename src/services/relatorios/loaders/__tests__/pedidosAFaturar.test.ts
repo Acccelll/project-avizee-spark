@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { agruparPorCliente, agruparPorProduto, alocarEstoque, type ItemPendente } from "../pedidosAFaturar";
+import { agruparPorCliente, agruparPorProduto, alocarEstoque, type CompraEmAberto, type ItemPendente } from "../pedidosAFaturar";
 
 function item(p: Partial<ItemPendente>): ItemPendente {
   return {
@@ -92,5 +92,38 @@ describe("visões por cliente e por produto", () => {
     expect(p2).toMatchObject({ pedidos: 1, qtdPendente: 4, falta: 4, statusKey: "sem_estoque", aviso: "" });
     // Ordena pelo que mais falta.
     expect(porProduto[0].produtoId).toBe("p2");
+  });
+});
+
+describe("alocarEstoque com compras em aberto", () => {
+  const compra = (p: Partial<CompraEmAberto>): CompraEmAberto =>
+    ({ produtoId: "p1", numero: "PC1", previsao: "2027-01-10", quantidade: 10, ...p });
+
+  it("cobre a falta com a compra que chega antes do despacho", () => {
+    const [r] = alocarEstoque([item({ previsao: "2027-01-15", qtdPendente: 3, estoqueDisponivel: 2 })], "2027-01-02", [compra({})]);
+    expect(r).toMatchObject({
+      falta: 1, qtdEmCompra: 1, aComprar: 0, chegadaCompra: "2027-01-10", pedidosCompra: "PC1", statusKey: "compra_a_caminho",
+    });
+  });
+
+  it("alerta compra que chega depois, está vencida ou sem data", () => {
+    for (const previsao of ["2027-01-20", "2026-12-20", null]) {
+      const [r] = alocarEstoque([item({ previsao: "2027-01-15" })], "2027-01-02", [compra({ previsao })]);
+      expect(r.statusKey).toBe("compra_fora_do_prazo");
+    }
+  });
+
+  it("não usa a mesma compra em dois pedidos e aponta o que falta comprar", () => {
+    const rows = alocarEstoque(
+      [
+        item({ itemId: "1", previsao: "2027-01-15", qtdPendente: 8 }),
+        item({ itemId: "2", previsao: "2027-01-20", qtdPendente: 8 }),
+      ],
+      "2027-01-02",
+      [compra({})],
+    );
+    expect(rows[0]).toMatchObject({ qtdEmCompra: 8, aComprar: 0, statusKey: "compra_a_caminho" });
+    expect(rows[1]).toMatchObject({ qtdEmCompra: 2, aComprar: 6, statusKey: "sem_estoque" });
+    expect(agruparPorProduto(rows)[0]).toMatchObject({ falta: 16, qtdEmCompra: 10, aComprar: 6 });
   });
 });

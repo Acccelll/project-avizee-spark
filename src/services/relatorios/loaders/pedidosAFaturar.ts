@@ -12,6 +12,10 @@
  * prioridade (previsão de despacho mais próxima primeiro; sem previsão por
  * último), então cada linha mostra quanto já está coberto e quanto falta.
  *
+ * O que falta é confrontado com os pedidos de compra em aberto (aprovados e
+ * ainda não recebidos), também pela entrega mais próxima: a linha mostra o que
+ * já está em compra, quando chega e quanto ainda precisa ser comprado.
+ *
  * Além da lista por item, o resultado traz as visões "Por cliente" e
  * "Por produto" (`views`), montadas sobre as mesmas linhas já alocadas.
  *
@@ -29,17 +33,28 @@ export const ORCAMENTO_STATUS_PEDIDO = ["aprovado", "convertido"] as const;
 /** Situações de faturamento que ainda têm saldo a despachar. */
 export const FATURAMENTO_EM_ABERTO = ["aberto", "parcial"] as const;
 
-export type SituacaoEstoque = "atendido" | "parcial" | "sem_estoque" | "sem_cadastro";
+/** Pedidos de compra que contam como mercadoria a caminho. */
+export const PEDIDO_COMPRA_A_RECEBER = [
+  "aprovado", "enviado_ao_fornecedor", "aguardando_recebimento", "parcialmente_recebido",
+] as const;
+
+export type SituacaoEstoque = "atendido" | "compra_a_caminho" | "compra_fora_do_prazo" | "parcial" | "sem_estoque" | "sem_cadastro";
 
 export const SITUACAO_LABEL: Record<SituacaoEstoque, string> = {
   atendido: "Estoque OK",
+  compra_a_caminho: "Compra a caminho",
+  compra_fora_do_prazo: "Compra fora do prazo",
   parcial: "Estoque parcial",
   sem_estoque: "Sem estoque",
   sem_cadastro: "Item sem cadastro",
 };
 
-const SITUACAO_KIND: Record<SituacaoEstoque, "success" | "warning" | "critical" | "neutral"> = {
+type SituacaoKind = "success" | "info" | "warning" | "critical" | "neutral";
+
+const SITUACAO_KIND: Record<SituacaoEstoque, SituacaoKind> = {
   atendido: "success",
+  compra_a_caminho: "info",
+  compra_fora_do_prazo: "warning",
   parcial: "warning",
   sem_estoque: "critical",
   sem_cadastro: "neutral",
@@ -49,9 +64,19 @@ const SITUACAO_KIND: Record<SituacaoEstoque, "success" | "warning" | "critical" 
 const SITUACAO_PESO: Record<SituacaoEstoque, number> = {
   atendido: 0,
   sem_cadastro: 1,
-  parcial: 2,
-  sem_estoque: 3,
+  compra_a_caminho: 2,
+  compra_fora_do_prazo: 3,
+  parcial: 4,
+  sem_estoque: 5,
 };
+
+/** Saldo a receber de um item de pedido de compra. */
+export interface CompraEmAberto {
+  produtoId: string;
+  numero: string;
+  previsao: string | null;
+  quantidade: number;
+}
 
 export interface ItemPendente {
   itemId: string;
@@ -83,10 +108,16 @@ export interface LinhaPedidoAFaturar extends Omit<ItemPendente, "estoqueDisponiv
   estoqueDisponivel: number | null;
   qtdAtendida: number;
   falta: number;
+  /** Parte da falta coberta por pedido de compra em aberto. */
+  qtdEmCompra: number;
+  /** Entrega mais tardia entre as compras que cobrem a falta (null = sem data). */
+  chegadaCompra: string | null;
+  pedidosCompra: string;
+  aComprar: number;
   atrasado: boolean;
   situacao: string;
   statusKey: SituacaoEstoque;
-  statusKind: "success" | "warning" | "critical" | "neutral";
+  statusKind: SituacaoKind;
 }
 
 export interface LinhaPorCliente {
@@ -97,6 +128,7 @@ export interface LinhaPorCliente {
   previsao: string | null;
   valorPendente: number;
   itensComFalta: number;
+  itensAComprar: number;
   atrasados: number;
   situacao: string;
   statusKey: SituacaoEstoque;
@@ -114,6 +146,9 @@ export interface LinhaPorProduto {
   qtdPendente: number;
   estoqueDisponivel: number | null;
   falta: number;
+  qtdEmCompra: number;
+  chegadaCompra: string | null;
+  aComprar: number;
   valorPendente: number;
   situacao: string;
   statusKey: SituacaoEstoque;
@@ -133,12 +168,23 @@ function compararPrioridade(a: ItemPendente, b: ItemPendente): number {
 }
 
 /**
- * Aloca o estoque disponível de cada produto entre os itens pendentes,
- * na ordem de prioridade. Função pura (testável).
+ * Aloca o estoque disponível de cada produto entre os itens pendentes, na ordem
+ * de prioridade, e cobre a falta com as compras em aberto (entrega mais próxima
+ * primeiro; sem data por último). Função pura (testável).
  */
-export function alocarEstoque(itens: ItemPendente[], hojeIso: string): LinhaPedidoAFaturar[] {
+export function alocarEstoque(
+  itens: ItemPendente[],
+  hojeIso: string,
+  compras: CompraEmAberto[] = [],
+): LinhaPedidoAFaturar[] {
   const ordenados = [...itens].sort(compararPrioridade);
   const restante = new Map<string, number>();
+  const filaCompras = new Map<string, CompraEmAberto[]>();
+  for (const c of [...compras].sort((a, b) => (a.previsao ?? "9999").localeCompare(b.previsao ?? "9999"))) {
+    const fila = filaCompras.get(c.produtoId) ?? [];
+    fila.push({ ...c });
+    filaCompras.set(c.produtoId, fila);
+  }
 
   return ordenados.map((item) => {
     let qtdAtendida = 0;
@@ -159,11 +205,35 @@ export function alocarEstoque(itens: ItemPendente[], hojeIso: string): LinhaPedi
 
     const falta = statusKey === "sem_cadastro" ? item.qtdPendente : item.qtdPendente - qtdAtendida;
 
+    let descoberto = falta;
+    let semData = false;
+    let chegadaCompra: string | null = null;
+    const numeros = new Set<string>();
+    for (const c of (item.produtoId && filaCompras.get(item.produtoId)) || []) {
+      if (descoberto <= 0) break;
+      const usa = Math.min(descoberto, c.quantidade);
+      if (usa <= 0) continue;
+      c.quantidade -= usa;
+      descoberto -= usa;
+      numeros.add(c.numero);
+      if (!c.previsao) semData = true;
+      else if (!chegadaCompra || c.previsao > chegadaCompra) chegadaCompra = c.previsao;
+    }
+    if (semData) chegadaCompra = null;
+    if (statusKey !== "sem_cadastro" && falta > 0 && descoberto <= 0) {
+      const noPrazo = !!chegadaCompra && chegadaCompra >= hojeIso && (!item.previsao || chegadaCompra <= item.previsao);
+      statusKey = noPrazo ? "compra_a_caminho" : "compra_fora_do_prazo";
+    }
+
     return {
       ...item,
       valorPendente: round2(item.qtdPendente * item.valorUnitario),
       qtdAtendida,
       falta,
+      qtdEmCompra: falta - descoberto,
+      chegadaCompra,
+      pedidosCompra: [...numeros].join(", "),
+      aComprar: descoberto,
       atrasado: !!item.previsao && item.previsao < hojeIso,
       situacao: SITUACAO_LABEL[statusKey],
       statusKey,
@@ -192,7 +262,7 @@ export function agruparPorCliente(rows: LinhaPedidoAFaturar[]): LinhaPorCliente[
       g = {
         base: {
           clienteId: r.clienteId, cliente: r.cliente, pedidos: 0, itens: 0, previsao: null,
-          valorPendente: 0, itensComFalta: 0, atrasados: 0,
+          valorPendente: 0, itensComFalta: 0, itensAComprar: 0, atrasados: 0,
           situacao: "", statusKey: r.statusKey, statusKind: r.statusKind,
         },
         pedidos: new Set(),
@@ -206,6 +276,7 @@ export function agruparPorCliente(rows: LinhaPedidoAFaturar[]): LinhaPorCliente[
     b.itens += 1;
     b.valorPendente += r.valorPendente;
     if (r.falta > 0) b.itensComFalta += 1;
+    if (r.aComprar > 0) b.itensAComprar += 1;
     b.previsao = menorData(b.previsao, r.previsao);
     b.statusKey = piorSituacao(b.statusKey, r.statusKey);
   }
@@ -232,7 +303,7 @@ export function agruparPorProduto(rows: LinhaPedidoAFaturar[]): LinhaPorProduto[
         base: {
           produtoId: r.produtoId, codigo: r.codigo, produto: r.produto, aviso: r.aviso, unidade: r.unidade,
           pedidos: 0, previsao: null, qtdPendente: 0, estoqueDisponivel: r.estoqueDisponivel,
-          falta: 0, valorPendente: 0, situacao: "", statusKey: r.statusKey, statusKind: r.statusKind,
+          falta: 0, qtdEmCompra: 0, chegadaCompra: null, aComprar: 0, valorPendente: 0, situacao: "", statusKey: r.statusKey, statusKind: r.statusKind,
         },
         pedidos: new Set(),
       };
@@ -242,6 +313,9 @@ export function agruparPorProduto(rows: LinhaPedidoAFaturar[]): LinhaPorProduto[
     g.pedidos.add(r.orcamentoId);
     b.qtdPendente += r.qtdPendente;
     b.falta += r.falta;
+    b.qtdEmCompra += r.qtdEmCompra;
+    b.chegadaCompra = menorData(b.chegadaCompra, r.chegadaCompra);
+    b.aComprar += r.aComprar;
     b.valorPendente += r.valorPendente;
     b.previsao = menorData(b.previsao, r.previsao);
     b.statusKey = piorSituacao(b.statusKey, r.statusKey);
@@ -254,7 +328,7 @@ export function agruparPorProduto(rows: LinhaPedidoAFaturar[]): LinhaPorProduto[
       situacao: SITUACAO_LABEL[base.statusKey],
       statusKind: SITUACAO_KIND[base.statusKey],
     }))
-    .sort((a, b) => b.falta - a.falta || b.valorPendente - a.valorPendente);
+    .sort((a, b) => b.aComprar - a.aComprar || b.falta - a.falta || b.valorPendente - a.valorPendente);
 }
 
 function round2(n: number): number {
@@ -306,6 +380,40 @@ interface RawItem {
     estoque_reservado: number | null;
     grupos_produto: { aviso_interno: string | null } | null;
   } | null;
+}
+
+interface RawCompra {
+  produto_id: string | null;
+  quantidade: number | null;
+  quantidade_recebida: number | null;
+  pedidos_compra: { numero: string | null; data_entrega_prevista: string | null } | null;
+}
+
+/** Saldo a receber dos pedidos de compra aprovados, dos produtos informados. */
+async function carregarComprasEmAberto(produtoIds: string[]): Promise<CompraEmAberto[]> {
+  const out: CompraEmAberto[] = [];
+  for (const lote of lotes(produtoIds)) {
+    const linhas = await fetchAllPages<RawCompra>(() =>
+      supabase
+        .from("pedidos_compra_itens")
+        .select("produto_id, quantidade, quantidade_recebida, pedidos_compra!inner(numero, data_entrega_prevista, status, ativo)")
+        .in("produto_id", lote)
+        .eq("pedidos_compra.ativo", true)
+        .in("pedidos_compra.status", [...PEDIDO_COMPRA_A_RECEBER])
+        .order("id", { ascending: true }),
+    );
+    for (const l of linhas) {
+      const quantidade = Number(l.quantidade ?? 0) - Number(l.quantidade_recebida ?? 0);
+      if (!l.produto_id || quantidade <= 0) continue;
+      out.push({
+        produtoId: l.produto_id,
+        numero: l.pedidos_compra?.numero ?? "-",
+        previsao: l.pedidos_compra?.data_entrega_prevista ?? null,
+        quantidade,
+      });
+    }
+  }
+  return out;
 }
 
 interface RawSaldo {
@@ -399,13 +507,16 @@ export async function loadPedidosAFaturar(filtros: FiltroRelatorio): Promise<Rel
     });
   }
 
-  const rows = alocarEstoque(itens, hojeLocalIso());
+  const produtoIds = [...new Set(itens.map((i) => i.produtoId).filter((id): id is string => !!id))];
+  const compras = await carregarComprasEmAberto(produtoIds);
+  const rows = alocarEstoque(itens, hojeLocalIso(), compras);
   const porCliente = agruparPorCliente(rows);
   const porProduto = agruparPorProduto(rows);
 
   const valorPendente = round2(rows.reduce((s, r) => s + r.valorPendente, 0));
   const pedidos = new Set(rows.map((r) => r.orcamentoId)).size;
   const itensComFalta = rows.filter((r) => r.falta > 0).length;
+  const itensAComprar = rows.filter((r) => r.aComprar > 0).length;
   const atrasados = new Set(rows.filter((r) => r.atrasado).map((r) => r.orcamentoId)).size;
 
   const chartData = porCliente.map((c) => ({ name: c.cliente, value: c.valorPendente }));
@@ -413,7 +524,7 @@ export async function loadPedidosAFaturar(filtros: FiltroRelatorio): Promise<Rel
   return {
     title: "Pedidos a faturar",
     subtitle:
-      "Itens de pedidos registrados nos orçamentos com saldo a faturar, confrontados com o estoque disponível.",
+      "Itens de pedidos registrados nos orçamentos com saldo a faturar, confrontados com o estoque e as compras em aberto.",
     rows: rows as unknown as Record<string, unknown>[],
     views: {
       cliente: porCliente as unknown as Record<string, unknown>[],
@@ -421,7 +532,7 @@ export async function loadPedidosAFaturar(filtros: FiltroRelatorio): Promise<Rel
     },
     chartData,
     totals: { valorPendente },
-    kpis: { valorPendente, pedidos, itensComFalta, atrasados },
+    kpis: { valorPendente, pedidos, itensComFalta, itensAComprar, atrasados },
     meta: {
       kind: "list",
       valueNature: "misto",

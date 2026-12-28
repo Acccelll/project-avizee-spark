@@ -44,8 +44,8 @@ interface PedidoCompraLinkerProps {
  * Vincula uma NF de entrada a um Pedido de Compra. Após o vínculo, dispara a
  * RPC `vincular_nf_pedido_compra`, que:
  *   - atualiza `notas_fiscais.pedido_compra_id`
- *   - recalcula a soma de NFs do PO
- *   - ajusta `pedidos_compra.status` para `recebido_parcial` ou `recebido_total`
+ *   - recalcula a quantidade recebida por item com as NFs concluídas
+ *   - ajusta `pedidos_compra.status` para `parcialmente_recebido` ou `recebido`
  */
 export function PedidoCompraLinker({
   notaFiscalId,
