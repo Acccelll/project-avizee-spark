@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calcularDescontoItem, formatPercentual, somarDescontoItens } from "../orcamentoDesconto";
 import { recalcItemsWithSpecialPrices } from "@/pages/comercial/orcamento-form/clienteHelpers";
+import { mapItemsToPayload } from "@/pages/comercial/orcamento-form/saveHelpers";
 import type { OrcamentoItem } from "@/components/Orcamento/OrcamentoItemsGrid";
 
 describe("desconto por item", () => {
@@ -29,5 +30,11 @@ describe("desconto por item", () => {
     const item = { produto_id: "p1", quantidade: 2, valor_unitario: 100, desconto_percentual: 10, valor_total: 180 } as OrcamentoItem;
     const { items } = recalcItemsWithSpecialPrices([item], [{ produto_id: "p1", preco_especial: 80 }]);
     expect(items[0]).toMatchObject({ valor_unitario: 80, desconto_percentual: 10, valor_total: 144 });
+  });
+
+  it("envia o percentual ao salvar o orçamento", () => {
+    const item = { produto_id: "p1", quantidade: 20, valor_unitario: 236.44, desconto_percentual: 14, valor_total: 4066.77 } as OrcamentoItem;
+    expect(mapItemsToPayload([item])[0]).toMatchObject({ valor_unitario: 236.44, desconto_percentual: 14, valor_total: 4066.77 });
+    expect(mapItemsToPayload([{ ...item, desconto_percentual: undefined }])[0].desconto_percentual).toBe(0);
   });
 });

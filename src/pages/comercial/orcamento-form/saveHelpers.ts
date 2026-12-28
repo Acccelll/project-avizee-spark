@@ -55,6 +55,7 @@ export function mapItemsToPayload(items: OrcamentoItem[]): SalvarOrcamentoItemPa
     quantidade: i.quantidade,
     unidade: i.unidade,
     valor_unitario: i.valor_unitario,
+    desconto_percentual: Number(i.desconto_percentual) || 0,
     valor_total: i.valor_total,
     peso_unitario: i.peso_unitario || 0,
     peso_total: i.peso_total || 0,

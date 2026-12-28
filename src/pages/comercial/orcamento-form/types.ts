@@ -48,6 +48,7 @@ export interface SalvarOrcamentoItemPayload {
   quantidade: number;
   unidade: string;
   valor_unitario: number;
+  desconto_percentual: number;
   valor_total: number;
   peso_unitario: number;
   peso_total: number;
