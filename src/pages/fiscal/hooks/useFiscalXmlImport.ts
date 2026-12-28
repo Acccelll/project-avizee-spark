@@ -1,3 +1,4 @@
+import { movimentaEstoquePadrao } from "@/lib/estoqueAutomatico";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -207,7 +208,7 @@ export function useFiscalXmlImport(args: UseFiscalXmlImportArgs) {
     }
     const baseForm: typeof emptyForm = anexarNa
       ? { ...emptyForm, movimenta_estoque: anexarNa.movimenta_estoque !== false, gera_financeiro: anexarNa.gera_financeiro !== false, forma_pagamento: anexarNa.forma_pagamento || "", condicao_pagamento: anexarNa.condicao_pagamento || "a_vista", ordem_venda_id: anexarNa.ordem_venda_id || "", conta_contabil_id: anexarNa.conta_contabil_id || "", observacoes: anexarNa.observacoes || "" }
-      : { ...emptyForm };
+      : { ...emptyForm, movimenta_estoque: movimentaEstoquePadrao(nfe.dataEmissao || new Date().toISOString()) };
     setForm({
       ...baseForm, tipo, numero: nfe.numero, serie: nfe.serie, modelo_documento: nfe.modelo || "55", chave_acesso: nfe.chaveAcesso,
       data_emissao: nfe.dataEmissao || new Date().toISOString().split("T")[0],
